@@ -1,0 +1,8 @@
+package model
+
+type Card struct {
+	Code  string `json:"code"`
+	Image string `json:"image"`
+	Value string `json:"value"`
+	Suit  string `json:"suit"`
+}
