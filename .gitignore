@@ -1,0 +1,33 @@
+# Binaires compilés
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+
+# Répertoires de build
+/build/
+bin/
+out/
+
+# Fichiers de dépendances
+vendor/
+
+# Base SQLite locale
+*.db
+*.db-wal
+*.db-shm
+
+# Fichiers temporaires ou système
+*.log
+*.tmp
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Cache Go
+*.cache
+
+# Répertoire de configuration GoLand
+.idea/

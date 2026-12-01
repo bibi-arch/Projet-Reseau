@@ -1,3 +1,9 @@
+/**
+ * @file responses.go
+ * @author Bibiane Gagné-Caron
+ * @brief Structures des réponses JSON.
+ */
+
 package models
 
 type Response struct {
@@ -8,9 +14,11 @@ type Response struct {
 	Cards     []Card              `json:"cards,omitempty"`
 	Piles     map[string]PileInfo `json:"piles,omitempty"`
 }
+
 type PileInfo struct {
-	Remaining int    `json:"remaining"`
-	Cards     []Card `json:"cards,omitempty"`
+	Remaining int `json:"remaining"`
+	// omitzero pour afficher "cards": [] quand la pile est vide.
+	Cards []Card `json:"cards,omitzero"`
 }
 
 type ErrorResponse struct {

@@ -1,3 +1,9 @@
+/**
+ * @file card.go
+ * @author Bibiane Gagné-Caron
+ * @brief Structure d'une carte.
+ */
+
 package models
 
 type Card struct {
