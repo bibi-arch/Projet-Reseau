@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Démo TP1 — liens à cliquer</title>
+<style>
+  :root {
+    --ink: #1d1d1f;
+    --muted: #66666b;
+    --line: #e4e4e7;
+    --red: #b3261e;
+    --done: #2e7d32;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fafaf8; color: var(--ink); font: 17px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 24px 96px; }
+  h1 { font-size: 28px; margin: 0 0 16px; }
+  .settings { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  label { font-weight: 600; }
+  input { font: 16px var(--mono); padding: 6px 10px; border: 1px solid #c8c8cd; border-radius: 6px; width: 19ch; }
+  input.wide { width: 25ch; }
+  input.invalid { border-color: var(--red); background: #fff5f4; }
+  button { font: inherit; font-size: 15px; padding: 6px 12px; border: 1px solid #c8c8cd; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { background: #f2f2f4; }
+  h2 { font-size: 21px; margin: 36px 0 6px; }
+  h2 .num { color: var(--red); margin-right: 8px; }
+  .note { color: var(--muted); margin: 0 0 8px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  .step { display: grid; grid-template-columns: 2.4em 1fr; gap: 0 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .step .n { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .step.done .n { color: var(--done); font-weight: 700; }
+  .step.done .label { color: var(--muted); }
+  .label { font-weight: 600; }
+  a.url { font: 15px var(--mono); color: #0b57d0; word-break: break-all; }
+  a.off { color: #9a9aa0; }
+  .expect { color: var(--muted); font-size: 15px; }
+  .expect.error { color: var(--red); }
+  .paste { margin: 6px 0 4px 2.9em; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff8e1; border: 1px solid #f1d98a; border-radius: 8px; padding: 8px 12px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 16px; margin: 10px 0 6px 2.9em; }
+  .cards a { display: block; text-align: center; font: 14px var(--mono); color: #0b57d0; }
+  .cards img { display: block; height: 130px; margin-bottom: 4px; }
+  .terminal { font: 15px var(--mono); background: #1f1f23; color: #f3f3f3; border-radius: 8px; padding: 10px 14px; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Démo TP1 — liens à cliquer</h1>
+  <div class="settings">
+    <label for="base">Serveur</label>
+    <input id="base" class="wide" value="http://localhost:8080" spellcheck="false">
+    <button id="reset" type="button">Recommencer</button>
+  </div>
+
+  <div id="steps"></div>
+</main>
+
+<script>
+// {ID} = deck standard, {ID6} = deck de 6 paquets. Les chemins sont relatifs à /api/deck/,
+// sauf ceux qui commencent par / (images).
+const PARTS = [
+  { num: "1", title: "Démarrage du serveur", terminal: "go run -race main.go",
+    note: "Dans le terminal, à la racine du projet." },
+  { num: "2", title: "Création des decks", items: [
+    { label: "Deck standard", path: "new/", expect: "52 cartes, shuffled : false" },
+    { paste: "ID", text: "Copiez le deck_id de cette réponse et collez-le ici :" },
+    { label: "Deck mélangé", path: "new/shuffle/", expect: "52 cartes, shuffled : true" },
+    { label: "6 paquets", path: "new/shuffle/?deck_count=6", expect: "312 cartes" },
+    { paste: "ID6", text: "Collez ici le deck_id du deck de 6 paquets (il sert à l'étape des erreurs) :" },
+    { label: "Avec jokers", path: "new/?jokers_enabled=true", expect: "54 cartes" },
+    { label: "Deck partiel", path: "new/shuffle/?cards=AS,2S,KS,AD,2D,KD,AC,2C,KC,AH,2H,KH", expect: "12 cartes" },
+  ]},
+  { num: "3", title: "Piger des cartes", items: [
+    { label: "Piger 3 cartes", path: "{ID}/draw/?count=3", expect: "AS, 2S, 3S — reste 49" },
+    { label: "Piger 4 cartes", path: "{ID}/draw/?count=4", expect: "4S, 5S, 6S, 7S — reste 45" },
+    { label: "Créer et piger d'un coup", path: "new/draw/?count=2", expect: "un nouveau deck mélangé, 2 cartes — reste 50" },
+  ]},
+  { num: "4", title: "Les piles", items: [
+    { label: "Ajout de cartes à la défausse", path: "{ID}/pile/discard/add/?cards=AS,2S,3S,5S,6S", expect: "discard : 5 — le deck garde 45 cartes" },
+    { label: "Ajout à la main du joueur 1", path: "{ID}/pile/player1/add/?cards=4S", expect: "discard : 5, player1 : 1" },
+    { label: "Liste des cartes de la défausse", path: "{ID}/pile/discard/list/", expect: "AS, 2S, 3S, 5S, 6S ; player1 n'affiche que son nombre" },
+    { label: "Piger du haut de la pile", path: "{ID}/pile/discard/draw/", expect: "6S — discard : 4" },
+    { label: "Piger du bas de la pile", path: "{ID}/pile/discard/draw/bottom/", expect: "AS — discard : 3" },
+    { label: "Piger une carte précise", path: "{ID}/pile/discard/draw/?cards=5S", expect: "5S — discard : 2" },
+    { label: "Pige aléatoire", path: "{ID}/pile/discard/draw/random/", expect: "2S ou 3S — discard : 1" },
+    { label: "Remettre 3 cartes avant le mélange", path: "{ID}/pile/discard/add/?cards=AS,5S,6S", expect: "discard : 4" },
+    { label: "Mélange de la défausse", path: "{ID}/pile/discard/shuffle/", expect: "discard : 4, le deck et player1 inchangés" },
+    { label: "Liste après le mélange", path: "{ID}/pile/discard/list/", expect: "les 4 cartes dans un nouvel ordre" },
+  ]},
+  { num: "5", title: "Retourner des cartes", items: [
+    { label: "Vider la défausse dans le deck", path: "{ID}/pile/discard/return/", expect: "discard : 0 — reste 49" },
+    { label: "Retourner le 7 de pique", path: "{ID}/return/?cards=7S", expect: "reste 50" },
+    { label: "Retourner toute la main", path: "{ID}/return/", expect: "reste 51 — le 4S reste dans player1" },
+  ]},
+  { num: "6", title: "Mélanger un deck existant", items: [
+    { label: "Mélanger le reste du deck", path: "{ID}/shuffle/?remaining=true", expect: "reste 51, shuffled : true" },
+    { label: "Vérifier la main du joueur 1", path: "{ID}/pile/player1/list/", expect: "le 4S y est toujours" },
+    { label: "Mélange complet", path: "{ID}/shuffle/", expect: "reste 52 — les piles sont vidées" },
+  ]},
+  { num: "7", title: "Images SVG", images: ["AS.svg", "10H.svg", "X1.svg", "back.svg"],
+    items: [
+      { label: "Image PNG refusée", path: "/static/img/AS.png", expect: "404 page not found", error: true },
+    ]},
+  { num: "8", title: "Gestion des erreurs",
+    note: "Le navigateur affiche le JSON. Le code HTTP se voit dans les outils de développement (F12, onglet Réseau).",
+    items: [
+      { label: "Deck inexistant", path: "inexistant/draw/", expect: "404 Deck not found", error: true },
+      { label: "Pas assez de cartes", path: "{ID}/draw/?count=60", expect: "400 Not enough cards remaining", error: true },
+      { label: "Pile vide", path: "{ID}/pile/discard/draw/", expect: "400 Pile is empty", error: true },
+      { label: "Carte invalide", path: "new/?cards=99Z", expect: "400 Invalid card code", error: true },
+      { label: "Pile sur un deck de 6 paquets", path: "{ID6}/pile/discard/add/?cards=AS", expect: "400 Pile operations not supported with multiple decks", error: true },
+      { label: "Carte pas encore pigée", path: "{ID}/pile/discard/add/?cards=KD", expect: "400 Invalid parameter", error: true },
+      { label: "Si le temps le permet : pile inexistante", path: "{ID}/pile/inconnue/list/", expect: "404 Pile not found", error: true },
+      { label: "Si le temps le permet : doublon", path: "{ID}/pile/discard/add/?cards=AS,as", expect: "400 Duplicate cards in request", error: true },
+      { label: "Si le temps le permet : hors limites", path: "new/?deck_count=50", expect: "400 Parameter out of range", error: true },
+    ]},
+  { num: "9", title: "Concurrence", terminal: "bash scripts/demo_concurrence.sh\ngo test ./handlers -run TestLoadSameDeck -count=1 -v",
+    note: "Dans Git Bash pour le script, dans PowerShell pour le test de charge." },
+  { num: "10", title: "Aucune race condition et arrêt propre",
+    terminal: "go test -race -count=1 ./...\ngo test -race ./handlers -run TestRequestTimeout -count=1 -v",
+    note: "Montrez le journal du serveur (aucun WARNING: DATA RACE), lancez les tests, puis Ctrl+C dans le terminal du serveur." },
+];
+
+const ids = { ID: "", ID6: "" };
+const links = [];   // { a, item, row, n } ou { a, item, image: true }
+const pastes = [];  // { input, name }
+const baseInput = document.getElementById("base");
+
+function base() {
+  return baseInput.value.trim().replace(/\/+$/, "");
+}
+
+function urlFor(item) {
+  if (item.path.startsWith("/")) return base() + item.path;
+  let missing = false;
+  const path = item.path.replace(/\{(ID6|ID)\}/g, (_, name) => {
+    if (!ids[name]) missing = true;
+    return encodeURIComponent(ids[name]);
+  });
+  return missing ? null : base() + "/api/deck/" + path;
+}
+
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") node.className = v; else node.setAttribute(k, v);
+  }
+  for (const c of children) node.append(c);
+  return node;
+}
+
+function render() {
+  const root = document.getElementById("steps");
+  let n = 0;
+  for (const part of PARTS) {
+    const section = el("section", {}, el("h2", {}, el("span", { class: "num" }, part.num + "."), part.title));
+    if (part.note) section.append(el("p", { class: "note" }, part.note));
+    if (part.terminal) section.append(el("pre", { class: "terminal" }, part.terminal));
+
+    if (part.images) {
+      const cards = el("div", { class: "cards" });
+      for (const file of part.images) {
+        const a = el("a", { target: "_blank", rel: "noopener" }, el("img", { alt: file }), file);
+        cards.append(a);
+        links.push({ a, item: { path: "/static/img/" + file }, image: true });
+      }
+      section.append(cards);
+    }
+
+    if (part.items) {
+      const list = el("ol");
+      for (const item of part.items) {
+        if (item.paste) {
+          const input = el("input", { spellcheck: "false", placeholder: "ex. 4r1kvpjg1pc3", "aria-label": item.paste });
+          input.addEventListener("input", () => {
+            ids[item.paste] = input.value.trim();
+            input.classList.toggle("invalid", ids[item.paste] !== "" && !/^[a-z0-9]{12}$/.test(ids[item.paste]));
+            sessionStorage.setItem("id:" + item.paste, ids[item.paste]);
+            update();
+          });
+          pastes.push({ input, name: item.paste });
+          list.append(el("li", { class: "paste" }, el("span", {}, item.text), input));
+          continue;
+        }
+        n++;
+        const a = el("a", { class: "url", target: "_blank", rel: "noopener" });
+        const row = el("li", { class: "step" },
+          el("span", { class: "n" }, String(n)),
+          el("div", {},
+            el("div", { class: "label" }, item.label),
+            a,
+            el("div", { class: "expect" + (item.error ? " error" : "") }, "Attendu : " + item.expect)));
+        const link = { a, item, row, n };
+        a.addEventListener("click", () => {
+          if (!a.href) return;
+          sessionStorage.setItem("done:" + link.n + "|" + a.href, "1");
+          showDone(link);
+        });
+        links.push(link);
+        list.append(row);
+      }
+      section.append(list);
+    }
+    root.append(section);
+  }
+}
+
+function showDone(link) {
+  const done = link.a.href && sessionStorage.getItem("done:" + link.n + "|" + link.a.href) === "1";
+  link.row.classList.toggle("done", !!done);
+  link.row.querySelector(".n").textContent = done ? "✓" : String(link.n);
+}
+
+function update() {
+  for (const link of links) {
+    const url = urlFor(link.item);
+    if (link.image) {
+      link.a.href = url;
+      link.a.querySelector("img").src = url;
+      continue;
+    }
+    if (url) {
+      link.a.href = url;
+      link.a.textContent = url;
+      link.a.classList.remove("off");
+    } else {
+      link.a.removeAttribute("href");
+      link.a.textContent = "collez d'abord le deck_id plus haut";
+      link.a.classList.add("off");
+    }
+    showDone(link);
+  }
+}
+
+baseInput.addEventListener("input", () => {
+  sessionStorage.setItem("base", baseInput.value);
+  update();
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+  sessionStorage.clear();
+  for (const p of pastes) { p.input.value = ""; p.input.classList.remove("invalid"); ids[p.name] = ""; }
+  update();
+  window.scrollTo({ top: 0 });
+});
+
+render();
+baseInput.value = sessionStorage.getItem("base") || baseInput.value;
+for (const p of pastes) {
+  p.input.value = sessionStorage.getItem("id:" + p.name) || "";
+  ids[p.name] = p.input.value.trim();
+}
+update();
+</script>
+</body>
+</html>
