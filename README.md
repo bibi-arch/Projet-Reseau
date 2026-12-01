@@ -113,6 +113,18 @@ Voici quels tests couvrent chaque exigence de l'énoncé :
 
 J'ai fait les mesures sur mon ordinateur : AMD Ryzen 7 7800X3D (8 cœurs, 16 fils), Windows 11, Go 1.25.0.
 
+**Rapport de `go test -race`** (`go test -race -count=1 ./...`, le 30 novembre 2026) :
+
+```
+?   	Projet_Reseau	[no test files]
+ok  	Projet_Reseau/database	1.976s
+ok  	Projet_Reseau/handlers	2.306s
+?   	Projet_Reseau/models	[no test files]
+ok  	Projet_Reseau/utils	1.183s
+```
+
+Avec `-v`, on voit que les 41 tests passent (136 en comptant les sous-tests). Il n'y a aucun échec et aucun `WARNING: DATA RACE`. `-count=1` force Go à relancer les tests au lieu de réutiliser les résultats en cache.
+
 **Test de charge** (`TestLoadSameDeck`) : 300 requêtes `draw/?count=1` envoyées en même temps sur le même deck de 6 paquets. Les requêtes passent par toute la chaîne (HTTP, middlewares, pool, SQLite et écriture de l'historique). J'ai mesuré la durée totale avec `time.Now()` et `time.Since()`.
 
 | Mode | Durée | Requêtes par seconde |
